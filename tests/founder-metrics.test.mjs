@@ -95,5 +95,5 @@ test("the numbers API is admin-only, MFA-gated and returns aggregates", async ()
   assert.match(route, /truncated: total !== null \? total > rows\.length/);
   assert.match(route, /NextResponse\.json\(\{ metrics, truncated \}/);
   const center = await read("src/components/admin/AdminCommandCenter.tsx");
-  assert.match(center, /pathname\.startsWith\("\/admin\/numbers"\)\) \{ title = "Numbers"; if \(can\("users:view_sensitive"\)\)/);
+  assert.match(center, /pathname\.startsWith\("\/admin\/numbers"\)\) \{ title = "Analytics"; if \(can\("users:view_sensitive"\)\)/);
 });
