@@ -1,4 +1,5 @@
 "use client";
+import { WinterSeason } from "@/components/brand/WinterSeason";
 import { useTranslation } from "@/context/LanguageContext";
 import Image from "next/image";
 import Link from "next/link";
@@ -48,6 +49,7 @@ export function PublicCommunityHome() {
         <div className="overflow-hidden rounded-xl border border-velora-line"><LandingPhoto photo="balcony-connection" hero /></div>
       </section>
 
+      <WinterSeason />
       <nav aria-label={t("Explore what Intimo does")} className="flex flex-wrap gap-2 border-y border-velora-line py-5 text-sm font-semibold">
         {[["Meet people", "#people"], ["Make tonight happen", "#tonight"], ["Share a story", "#stories"], ["Keep photos private", "#private"], ["Find your scene", "#scene"], ["Get it on your phone", "#get-the-app"]].map(([label, href]) => <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-full border border-velora-control px-4 text-velora-ink hover:border-velora-accent hover:text-velora-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-velora-accent">{t(label)}</a>)}
       </nav>

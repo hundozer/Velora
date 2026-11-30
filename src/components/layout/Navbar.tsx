@@ -1,4 +1,5 @@
 "use client";
+import { WinterNavOrnament } from "@/components/brand/WinterSeason";
 import { Logo } from "@/components/brand/Logo";
 import { COMING_SOON } from "@/lib/comingSoon.mjs";
 
@@ -49,7 +50,7 @@ export const Navbar: React.FC = () => {
   return (
     <header className={`${phoneHidden ? "hidden md:block" : ""} sticky top-[env(safe-area-inset-top)] md:top-0 z-40 w-full border-b border-velora-line/70 ${user ? "bg-velora-night/95" : "bg-velora-paper/85"} backdrop-blur-xl`}>
       <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 lg:h-20 flex items-center justify-between gap-4">
-        <Link href="/" aria-label={t("Intimo")} className="shrink-0 text-velora-ink"><Logo className="h-8 w-auto lg:h-9" /></Link>
+        <Link href="/" aria-label={t("Intimo")} className="shrink-0 text-velora-ink"><Logo className="h-8 w-auto lg:h-9" /></Link>{!pathname.startsWith("/admin") && <WinterNavOrnament />}
 
         {/* Me lives in the account menu. */}
         <nav className="hidden lg:flex items-center gap-1" aria-label={t("Primary navigation")}>
