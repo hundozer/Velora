@@ -16,6 +16,7 @@ import React from "react";
 import { AlertTriangle, Search, Shield } from "lucide-react";
 import { GodModeConsole } from "./GodModeConsole";
 import { AdminWorkInbox } from "./AdminWorkInbox";
+import { AdminStudioOverview } from "./AdminStudioOverview";
 import { AdminWorkspaceShell } from "./AdminWorkspaceShell";
 import { AdminTeamAccess } from "./AdminTeamAccess";
 import { AdminOperationsPanel } from "./AdminOperationsPanel";
@@ -77,12 +78,13 @@ function SettingsView() {
 export function AdminCommandCenter({ actor }: { actor: WorkspaceActor }) {
   const pathname = usePathname(); const params = useSearchParams();
   const can = (permission: typeof actor.permissions[number]) => actor.permissions.includes(permission);
-  const inbox = ["/admin", "/admin/content", "/admin/moderation", "/admin/reports", "/admin/verification"].includes(pathname);
-  if (inbox) return <AdminWorkspaceShell actor={actor}><AdminWorkInbox key={pathname} actor={actor} initialFilter={pathname.includes("content") ? "content" : pathname.includes("verification") ? "verification" : pathname.includes("moderation") || pathname.includes("reports") ? "report" : "all"}/></AdminWorkspaceShell>;
+  if (pathname === "/admin") return <AdminWorkspaceShell actor={actor}><AdminStudioOverview actor={actor}/></AdminWorkspaceShell>;
+  const inbox = ["/admin/content", "/admin/moderation", "/admin/reports", "/admin/verification"].includes(pathname);
+  if (inbox) return <AdminWorkspaceShell actor={actor}><AdminWorkInbox key={pathname} actor={actor} initialFilter={pathname.includes("content") ? (params.get("view") === "all" ? "all" : "content") : pathname.includes("verification") ? "verification" : pathname.includes("moderation") || pathname.includes("reports") ? "report" : "all"}/></AdminWorkspaceShell>;
   let title = "Operations"; let content: React.ReactNode = <p>Your role does not have access to this tool.</p>;
   if (pathname.startsWith("/admin/users")) { title = "Members"; if (can("users:view_basic")) content = <UsersView actor={actor} key={params.get("q") || ""}/>; }
   else if (pathname.startsWith("/admin/beta-feedback")) { title = "Beta feedback"; if (can("users:view_sensitive")) content = <AdminBetaFeedbackConsole/>; }
-  else if (pathname.startsWith("/admin/numbers")) { title = "Numbers"; if (can("users:view_sensitive")) content = <AdminNumbersConsole/>; }
+  else if (pathname.startsWith("/admin/numbers")) { title = "Analytics"; if (can("users:view_sensitive")) content = <AdminNumbersConsole/>; }
   else if (pathname.startsWith("/admin/invite-codes")) { title = "Invite codes"; if (can("users:view_sensitive")) content = <InviteCodesAdminPage/>; }
   else if (pathname.startsWith("/admin/invitations")) { title = "Invitation requests"; if (can("users:view_sensitive")) content = <AdminInvitationRequestsConsole/>; }
   else if (pathname.startsWith("/admin/privacy")) { title = "Privacy requests"; if (can("privacy:view")) content = <><p className="mb-5 max-w-3xl text-sm text-velora-ink2">Track requests and deadlines. Marking a request complete does not itself execute an export or permanently erase files. Record the execution evidence in the decision reason.</p><QueueView kind="privacy"/></>; }

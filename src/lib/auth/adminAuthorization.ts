@@ -50,9 +50,17 @@ export function temporaryOwnerMfaException(actor: ServerActor, now = Date.now())
   );
 }
 
+/** Explicit deployment-level opt-out for one verified owner; never grants an admin role. */
+export function ownerMfaOptOut(actor: ServerActor): boolean {
+  const owner = process.env.INTIMO_OWNER_MFA_OPT_OUT_PROFILE_ID;
+  return Boolean(owner && process.env.NODE_ENV === "production" &&
+    actor.profileId === owner && actor.adminAuthorized && actor.role === "SUPER_ADMIN" &&
+    actor.accountStatus === "ACTIVE" && actor.emailVerified);
+}
+
 export function adminMfaSatisfied(actor: ServerActor): boolean {
   if (process.env.NODE_ENV !== "production" && process.env.INTIMO_ADMIN_MFA_REQUIRED !== "true") return true;
-  return actor.mfaAuthenticated || temporaryOwnerMfaException(actor);
+  return actor.mfaAuthenticated || temporaryOwnerMfaException(actor) || ownerMfaOptOut(actor);
 }
 export function adminSessionFresh(actor: ServerActor, maxAgeSeconds = 30 * 60): boolean {
   return typeof actor.authenticatedAt === "number" && Math.floor(Date.now() / 1000) - actor.authenticatedAt <= maxAgeSeconds;

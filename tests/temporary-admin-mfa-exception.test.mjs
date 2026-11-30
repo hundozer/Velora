@@ -36,3 +36,21 @@ test('temporary owner MFA bypass is strictly scoped and expires automatically', 
     process.env = previous;
   }
 });
+
+
+test('persistent owner MFA opt-out is explicit and scoped to one verified active owner', () => {
+  const previous = { ...process.env };
+  try {
+    process.env.NODE_ENV = 'production';
+    delete process.env.INTIMO_OWNER_MFA_OPT_OUT_PROFILE_ID;
+    const fn = exports.ownerMfaOptOut;
+    assert.equal(fn(actor), false);
+    process.env.INTIMO_OWNER_MFA_OPT_OUT_PROFILE_ID = actor.profileId;
+    assert.equal(fn(actor), true);
+    for (const change of [{profileId:'other'}, {role:'SYSTEM_ADMIN'}, {adminAuthorized:false}, {accountStatus:'SUSPENDED'}, {emailVerified:false}]) {
+      assert.equal(fn({...actor,...change}), false);
+    }
+    process.env.NODE_ENV = 'development';
+    assert.equal(fn(actor), false);
+  } finally { process.env = previous; }
+});
