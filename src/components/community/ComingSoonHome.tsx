@@ -1,4 +1,5 @@
 "use client";
+import { WinterSeason } from "@/components/brand/WinterSeason";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ArrowDown, EyeOff, KeyRound, Sparkles } from "lucide-react";
@@ -52,6 +53,7 @@ export function ComingSoonHome() {
         </figure>
       </section>
 
+      <WinterSeason />
       <ul className="grid gap-10 border-t border-velora-line py-14 sm:grid-cols-3 sm:gap-8 sm:py-16">
         {PROMISES.map(({ icon: Icon, title, body }) => (
           <li key={title}>
