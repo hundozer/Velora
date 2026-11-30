@@ -1,4 +1,5 @@
 "use client";
+import { WinterSeason } from "@/components/brand/WinterSeason";
 
 import { useTranslation } from "@/context/LanguageContext";
 import React from "react";
@@ -109,6 +110,7 @@ export function MemberActivityFeed() {
           <div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-velora-accent">{t("What's happening")}</p><h1 className="mt-2 font-display font-semibold text-ink text-5xl leading-[1.02] sm:text-6xl">{t("Around here")}</h1></div>
           <Link href="/people" className="text-sm font-semibold text-velora-accent hover:text-velora-accent">{t("Find people")}</Link>
         </div>
+        <WinterSeason compact />
         <SocialPathways />
         <NewMemberFirstSteps />
         <section aria-label={t("Activity feed filters")} className="mb-6 overflow-hidden rounded-2xl border border-ink/10 bg-velora-surface">
