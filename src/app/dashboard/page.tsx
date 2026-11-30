@@ -1,4 +1,5 @@
 "use client";
+import { WinterSeason } from "@/components/brand/WinterSeason";
 
 import { useTranslation } from "@/context/LanguageContext";
 import Link from "next/link";
@@ -26,6 +27,7 @@ export default function DashboardPage() {
         <p className="mt-3 max-w-2xl text-sm leading-6 text-velora-textSecondary">{t("Your home starts empty and grows only from real profiles, conversations and connections you choose.")}</p>
       </section>
 
+      <WinterSeason compact />
       <section aria-labelledby="first-steps" className="rounded-3xl border border-velora-line bg-velora-surface p-6 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-velora-accent">{t("Your first days")}</p>
         <h2 id="first-steps" className="mt-2 font-display text-3xl font-normal text-ink sm:text-4xl">{t("Make yourself at home")}</h2>
