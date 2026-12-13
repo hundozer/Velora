@@ -1,8 +1,9 @@
 'use client';
 import React from 'react';
 import Link from 'next/link';
-import { Inbox, Flag, Image, FileCheck2, Search, RefreshCw, ArrowLeft, AlertCircle } from 'lucide-react';
-import { sources, normalizeWork, sortWork, readable, waiting, photoReady, albumReady } from '@/lib/admin/workspace.mjs';
+import { Inbox, Flag, Image, FileCheck2, Search, RefreshCw, ArrowLeft, AlertCircle, CalendarDays, MapPin, MailPlus, ShieldCheck, Copyright } from 'lucide-react';
+import { sources, groups, inGroup, normalizeWork, sortWork, readable, waiting, photoReady, albumReady } from '@/lib/admin/workspace.mjs';
+import { AdminQueueItemDesk } from './AdminQueueItemDesk';
 import { AdminReviewGallery } from './AdminReviewGallery';
 import { AdminMemberContext } from './AdminMemberContext';
 import { ReportDecision } from './ReportDecision';
@@ -48,26 +49,27 @@ export function AdminWorkInbox({ actor, initialFilter = 'all' }: { actor: Worksp
     });
     return () => controller.abort();
   }, [permissions, revision]);
-  const visible = items.filter(item => (filter === 'all' || (filter === 'content' ? ['album', 'photo'].includes(item.kind) : item.kind === filter)) && (!mine || item.assignedTo === actor.profileId) && `${item.title} ${item.id} ${item.ownerId || ''} ${item.row.reason || ''}`.toLowerCase().includes(query.toLowerCase()));
+  const visible = items.filter(item => inGroup(filter, item.kind) && (!mine || item.assignedTo === actor.profileId) && `${item.title} ${item.id} ${item.ownerId || ''} ${item.row.reason || ''}`.toLowerCase().includes(query.toLowerCase()));
   const active = visible.find(item => item.key === selected);
   const urgent = items.filter(item => item.urgent).length;
-  const tabs = [{ id: 'all', label: 'All' }, { id: 'report', label: 'Reports' }, { id: 'content', label: 'Media & albums' }, { id: 'verification', label: 'Verification' }];
+  const tabs = groups;
+  const overdue = items.filter(item => item.overdue && !item.urgent).length;
   return <div>
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-3xl font-bold tracking-tight">Work inbox</h1><p className="mt-2 text-sm text-velora-ink2">Review the evidence. Make the call.</p></div><button className={buttonClass} disabled={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw aria-hidden className="mr-2 inline h-4 w-4"/>Refresh</button></div>
     {notice && <p role="status" className="mb-4 rounded-lg border border-velora-accent/40 bg-velora-accent/10 p-3 text-sm">{notice}</p>}
     {errors.length > 0 && <div role="alert" className="mb-4 rounded-lg border border-velora-warning/40 p-3 text-sm text-velora-warning"><strong>Some queues could not be loaded.</strong>{errors.map(error => <p key={error}>{error}</p>)}<p>Counts include successfully loaded records only.</p></div>}
     {limited.length > 0 && <p className="mb-3 text-xs text-velora-warning">Queue limits reached: {limited.join(', ')}. Counts describe this loaded window, not the entire backlog.</p>}
-    <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter work inbox">{tabs.map(tab => <button key={tab.id} aria-pressed={filter === tab.id} className={`${buttonClass} ${filter === tab.id ? 'border-velora-accent !bg-velora-accent text-velora-paper' : ''}`} onClick={() => { setFilter(tab.id); setSelected(null); }}>{tab.label} <span className="ml-1 opacity-70">{items.filter(item => tab.id === 'all' || (tab.id === 'content' ? ['album', 'photo'].includes(item.kind) : item.kind === tab.id)).length}</span></button>)}<label className="ml-auto flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={mine} onChange={event => { setMine(event.target.checked); setSelected(null); }}/>Assigned to me</label></div>
-    {mine && <p className="mb-3 text-xs text-velora-muted">Assigned report and verification records only. Photos and albums do not currently have assignees.</p>}
+    <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter work inbox">{tabs.map(tab => <button key={tab.id} aria-pressed={filter === tab.id} className={`${buttonClass} ${filter === tab.id ? 'border-velora-accent !bg-velora-accent text-velora-paper' : ''}`} onClick={() => { setFilter(tab.id); setSelected(null); }}>{tab.label} <span className="ml-1 opacity-70">{items.filter(item => inGroup(tab.id, item.kind)).length}</span></button>)}<label className="ml-auto flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={mine} onChange={event => { setMine(event.target.checked); setSelected(null); }}/>Assigned to me</label></div>
+    {mine && <p className="mb-3 text-xs text-velora-muted">Assigned report, verification and privacy records only. Other queues do not currently have assignees.</p>}
     <div className="grid items-start gap-4 xl:grid-cols-[230px_minmax(0,1fr)] 2xl:grid-cols-[270px_minmax(0,1fr)]">
       <section aria-label="Waiting work" className={`${active ? 'hidden xl:block' : ''} min-w-0 rounded-xl border border-velora-line bg-velora-surface`}>
         <label className="m-3 flex items-center gap-2 rounded-lg border border-velora-control px-3"><Search aria-hidden className="h-4 w-4 shrink-0 text-velora-muted"/><span className="sr-only">Search this queue</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search this queue…" className="min-h-11 min-w-0 w-full bg-transparent text-sm outline-none"/></label>
         {urgent > 0 && <button className="mx-3 mb-3 flex w-[calc(100%-24px)] items-center gap-2 rounded-lg border border-velora-warning/40 bg-velora-warning/10 p-3 text-left text-xs font-semibold text-velora-warning" onClick={() => { setFilter('report'); setMine(false); setQuery(''); setSelected(null); }}><AlertCircle aria-hidden className="h-4 w-4 shrink-0"/>{urgent} urgent {urgent === 1 ? 'report needs' : 'reports need'} attention</button>}
         {loading ? <p role="status" className="p-5 text-sm">Loading work…</p> : visible.length ? <ol className="max-h-[65vh] overflow-y-auto xl:max-h-[calc(100vh-350px)]">{visible.map(item => {
-          const Icon = item.kind === 'report' ? Flag : item.kind === 'verification' ? FileCheck2 : Image;
-          return <li key={item.key}><button aria-pressed={selected === item.key} className={`flex w-full gap-3 border-t border-velora-line p-4 text-left hover:bg-velora-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-velora-accent ${selected === item.key ? 'bg-velora-accent/10' : ''}`} onClick={() => setSelected(item.key)}><span className="rounded-lg border border-velora-line p-2 text-velora-accent"><Icon aria-hidden className="h-5 w-5"/></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.title}</strong><span className="mt-1 block text-xs text-velora-ink2">{item.row.media_type === 'VIDEO' ? 'Video' : readable(item.kind)} · {waiting(item.createdAt)}</span>{item.urgent && <span className="mt-1 block text-xs font-semibold text-velora-warning">Urgent</span>}{item.assignedTo === actor.profileId && <span className="mt-1 block text-xs text-velora-accent">Assigned to you</span>}</span></button></li>;
+          const Icon = ({ report: Flag, verification: FileCheck2, plan: CalendarDays, scene: MapPin, invitation: MailPlus, privacy: ShieldCheck, copyright: Copyright } as Record<string, typeof Image>)[item.kind] || Image;
+          return <li key={item.key}><button aria-pressed={selected === item.key} className={`flex w-full gap-3 border-t border-velora-line p-4 text-left hover:bg-velora-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-velora-accent ${selected === item.key ? 'bg-velora-accent/10' : ''}`} onClick={() => setSelected(item.key)}><span className="rounded-lg border border-velora-line p-2 text-velora-accent"><Icon aria-hidden className="h-5 w-5"/></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.title}</strong><span className="mt-1 block text-xs text-velora-ink2">{item.row.media_type === 'VIDEO' ? 'Video' : readable(item.kind)} · {waiting(item.createdAt)}</span>{item.urgent ? <span className="mt-1 block text-xs font-semibold text-velora-warning">Urgent</span> : item.overdue && <span className="mt-1 block text-xs font-semibold text-velora-warning">Overdue</span>}{item.assignedTo === actor.profileId && <span className="mt-1 block text-xs text-velora-accent">Assigned to you</span>}</span></button></li>;
         })}</ol> : <p className="p-5 text-sm text-velora-ink2">{errors.length ? 'No matching work in the queues that loaded.' : 'No work matches these filters.'}</p>}
-        <p className="border-t border-velora-line p-3 text-xs text-velora-muted">{visible.length} loaded items · urgency, then oldest first</p>
+        <p className="border-t border-velora-line p-3 text-xs text-velora-muted">{visible.length} loaded items{overdue ? ` · ${overdue} overdue` : ''} · urgent, then overdue, then oldest first</p>
       </section>
       {active ? <div className="min-w-0"><button className={`${buttonClass} mb-3 xl:hidden`} onClick={() => setSelected(null)}><ArrowLeft aria-hidden className="mr-2 inline h-4 w-4"/>Back to queue</button><ReviewDesk key={`${active.key}:${revision}`} item={active} actor={actor} onSaved={message => { setNotice(message); setRevision(value => value + 1); }}/></div> : <section className="flex min-h-[440px] flex-col items-center justify-center rounded-xl border border-dashed border-velora-control p-8 text-center"><Inbox aria-hidden className="mb-4 h-9 w-9 text-velora-accent"/><h2 className="text-lg font-semibold">Choose an item to review</h2><p className="mt-2 max-w-sm text-sm text-velora-ink2">Evidence, member context and decisions stay together. Photos are revealed when you open a review.</p><p className="mt-5 max-w-md text-xs leading-5 text-velora-muted">Consensual adult expression is not a violation by itself. Apply the community guidelines to consent, age, harassment and authenticity.</p></section>}
     </div>
@@ -75,6 +77,11 @@ export function AdminWorkInbox({ actor, initialFilter = 'all' }: { actor: Worksp
 }
 
 function ReviewDesk({ item, actor, onSaved }: { item: WorkItem; actor: WorkspaceActor; onSaved: (message: string) => void }) {
+  if (['scene', 'plan', 'invitation', 'privacy', 'copyright'].includes(item.kind)) return <AdminQueueItemDesk item={item} actor={actor} onSaved={onSaved}/>;
+  return <MediaReportDesk item={item} actor={actor} onSaved={onSaved}/>;
+}
+
+function MediaReportDesk({ item, actor, onSaved }: { item: WorkItem; actor: WorkspaceActor; onSaved: (message: string) => void }) {
   const [photos, setPhotos] = React.useState<ReviewPhoto[]>(item.kind === 'photo' ? [item.row as ReviewPhoto] : []);
   const [index, setIndex] = React.useState(0);
   const [photoError, setPhotoError] = React.useState('');

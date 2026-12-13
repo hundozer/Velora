@@ -17,7 +17,7 @@ export async function notifyNewRegistration(member: NewMember): Promise<boolean>
     kind: "NEW_MEMBER",
     subjectDetail: member.displayName,
     at: member.createdAt,
-    path: `/admin/users?q=${encodeURIComponent(member.displayName.slice(0, 60))}`,
+    path: `/admin/users/${encodeURIComponent(member.profileId)}`,
     facts: [
       ["Member", member.displayName],
       ["Profile", `${member.profileType === "COUPLE" ? "Couple" : "Individual"}${member.areaName ? ` · ${member.areaName}` : ""}`],

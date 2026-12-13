@@ -26,9 +26,20 @@ export async function PATCH(req: NextRequest) {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }); }
   const id = typeof body.id === "string" ? body.id : "";
-  const decision = body.decision === "REJECTED" ? "REJECTED" : null;
+  const decision = body.decision === "REJECTED" ? "REJECTED" : body.decision === "APPROVED" ? "APPROVED" : null;
   const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
   if (!UUID.test(id) || !decision) return NextResponse.json({ error: "Invalid decision" }, { status: 400 });
+  if (decision === "APPROVED") {
+    // A first plan is live while it waits; approving only clears it from the review queue.
+    const db = getServerSupabase();
+    if (!db) return NextResponse.json({ error: "Plans unavailable" }, { status: 503 });
+    const { data, error } = await db.from("dating_ads").update({ moderation_status: "APPROVED" }).eq("id", id).eq("moderation_status", "PENDING_REVIEW").select("id").maybeSingle();
+    if (error) return NextResponse.json({ error: "Decision could not be saved" }, { status: 502 });
+    if (!data) return NextResponse.json({ error: "This plan was already reviewed" }, { status: 409 });
+    const audited = await appendDurableAudit(db, { actorProfileId: guard.actor.profileId, actorUserId: guard.actor.userId, action: "PLAN_APPROVE", resourceType: "DATING_AD", resourceId: id, outcome: "SUCCESS", metadata: { reason: reason || null } });
+    if (!audited) return NextResponse.json({ error: "Decision saved but audit evidence failed" }, { status: 502 });
+    return NextResponse.json({ id, moderationStatus: decision });
+  }
   if (reason.length < 10) return NextResponse.json({ error: "Give the author a reason of at least 10 characters." }, { status: 400 });
   const db = getServerSupabase();
   if (!db) return NextResponse.json({ error: "Plans unavailable" }, { status: 503 });

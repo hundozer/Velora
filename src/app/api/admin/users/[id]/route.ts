@@ -22,7 +22,42 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   ]);
   if (profile.error) return NextResponse.json({ error: "User not found" }, { status: 404 });
   if ([against, submitted, blocks, media, actions].some(result => result.error)) return NextResponse.json({ error: "Member history could not be loaded" }, { status: 502 });
-  return NextResponse.json({ user: profile.data, counts: { reportsAgainst: against.count || 0, reportsSubmitted: submitted.count || 0, blocks: blocks.count || 0, media: media.count || 0 }, actions: actions.data || [], sensitiveAccess: sensitive }, { headers: { "Cache-Control": "private, no-store" } });
+  const detail = req.nextUrl?.searchParams.get("detail") === "1" ? await memberDetail(db, params.id, auth.actor, (profile.data as any)?.auth_id ?? null) : undefined;
+  return NextResponse.json({ user: profile.data, counts: { reportsAgainst: against.count || 0, reportsSubmitted: submitted.count || 0, blocks: blocks.count || 0, media: media.count || 0 }, actions: actions.data || [], sensitiveAccess: sensitive, ...(detail ? { detail } : {}) }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+/**
+ * The member page: everything an admin needs for a decision, in one request. Each section is
+ * loaded on its own and is null when it can't be read (or the role may not see it), so one
+ * missing table never hides the rest. No photos, messages or report descriptions are returned.
+ */
+async function memberDetail(db: any, id: string, actor: Parameters<typeof hasAdminPermission>[0], authId: string | null) {
+  const can = (permission: AdminPermission) => hasAdminPermission(actor, permission);
+  const rows = async (enabled: boolean, query: () => PromiseLike<{ data: any; error: unknown }>) => {
+    if (!enabled) return null;
+    try { const { data, error } = await query(); return error ? null : data || []; } catch { return null; }
+  };
+  const [media, albums, reportsAgainst, reportsBy, verification, plans, privacy, invitesSent, invitedBy] = await Promise.all([
+    rows(can("content:view"), () => db.from("media_objects").select("id,media_type,category,visibility,moderation_status,upload_status,created_at").eq("owner_id", id).neq("upload_status", "REMOVED").order("created_at", { ascending: false }).limit(60)),
+    rows(can("content:view"), () => db.from("media_albums").select("id,title,visibility,moderation_status,created_at,updated_at").eq("owner_id", id).neq("moderation_status", "REMOVED").order("updated_at", { ascending: false }).limit(50)),
+    rows(can("moderation:view"), () => db.from("moderation_cases").select("id,reason,content_type,status,priority,action_taken,created_at").eq("reported_user_id", id).order("created_at", { ascending: false }).limit(30)),
+    rows(can("moderation:view"), () => db.from("moderation_cases").select("id,reason,content_type,status,priority,created_at").eq("reporter_id", id).order("created_at", { ascending: false }).limit(30)),
+    rows(can("verification:view"), () => db.from("verification_reviews").select("id,verification_type,status,submitted_at,reviewed_at,reason").eq("profile_id", id).order("submitted_at", { ascending: false }).limit(20)),
+    rows(can("content:view") || can("content:moderate"), () => db.from("dating_ads").select("id,title,category,status,moderation_status,created_at,expires_at").eq("author_id", id).order("created_at", { ascending: false }).limit(20)),
+    rows(can("privacy:view"), () => db.from("privacy_requests").select("id,request_type,status,requested_at,due_at,completed_at").eq("profile_id", id).order("requested_at", { ascending: false }).limit(20)),
+    rows(can("users:view_sensitive"), () => db.from("member_email_invites").select("id,status,created_at").eq("inviter_profile_id", id).order("created_at", { ascending: false }).limit(50)),
+    rows(can("users:view_sensitive") && Boolean(authId), () => db.from("member_email_invites").select("inviter_profile_id,redeemed_at").eq("redeemed_auth_id", authId).limit(1)),
+  ]);
+  let inviter: { id: string; displayName: string | null; redeemedAt: string | null } | null = null;
+  const link = Array.isArray(invitedBy) ? invitedBy[0] : null;
+  if (link?.inviter_profile_id) {
+    const names = await rows(true, () => db.from("profiles").select("id,display_name").eq("id", link.inviter_profile_id).limit(1));
+    inviter = { id: link.inviter_profile_id, displayName: names?.[0]?.display_name ?? null, redeemedAt: link.redeemed_at ?? null };
+  }
+  return {
+    media, albums, reportsAgainst, reportsBy, verification, plans, privacy,
+    invitations: invitesSent === null ? null : { sent: invitesSent.length, redeemed: invitesSent.filter((row: any) => row.status === "REDEEMED").length, invitedBy: inviter },
+  };
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
