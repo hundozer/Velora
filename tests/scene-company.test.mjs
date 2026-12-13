@@ -50,7 +50,7 @@ function api({ published = true, unavailable = false } = {}) {
   const mocks = {
     '@/lib/auth/serverActor': { resolveServerActor: async () => ({ status: 'authenticated', actor: { profileId: 'member', userId: 'member' } }), hasAdultAccess: () => true },
     '@/lib/supabase/server': { getServerSupabase: () => db }, '@/lib/security/rateLimiter': { checkRateLimit: async () => ({ allowed: true }) },
-    '@/lib/auth/auditLogger': { auditLogger: { logEvent() {} } }, '@/lib/auth/durableAudit': { appendDurableAudit: async () => true },
+    '@/lib/auth/auditLogger': { auditLogger: { logEvent() {} } }, '@/lib/auth/durableAudit': { appendDurableAudit: async () => true }, '@/lib/notifications/adminAlert': { notifyAdmins: async () => true },
     '@/lib/plans.mjs': require('../src/lib/plans.mjs'), '@/lib/planEligibility.mjs': require('../src/lib/planEligibility.mjs'), '@/lib/areas.mjs': require('../src/lib/areas.mjs'), '@/lib/sceneCompany.mjs': require('../src/lib/sceneCompany.mjs'),
   };
   const module = { exports: {} }; new Function('require', 'module', 'exports', code)(name => name in mocks ? mocks[name] : require(name), module, module.exports);

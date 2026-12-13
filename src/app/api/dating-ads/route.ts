@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { notifyAdmins } from "@/lib/notifications/adminAlert";
 import { hasAdultAccess, resolveServerActor } from "@/lib/auth/serverActor";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/security/rateLimiter";
@@ -190,6 +191,7 @@ export async function POST(req: NextRequest) {
   if (error || !data) return NextResponse.json({ error: "Your plan could not be posted" }, { status: 502 });
   const audited = await appendDurableAudit(supabase, { actorProfileId: profileId, actorUserId: actor.actor.userId, action: "PLAN_CREATE", resourceType: "DATING_AD", resourceId: String(data.id), outcome: "SUCCESS", metadata: { category: row.category, startsAt: row.starts_at, endsAt: row.expires_at, moderationStatus } });
   if (!audited) return NextResponse.json({ error: "Plan posted but audit recording failed; contact support" }, { status: 503 });
+  if (moderationStatus === "PENDING_REVIEW") await notifyAdmins({ kind: "PLAN", memberId: profileId, facts: [["Area", row.region]] });
   auditLogger.logEvent({ actorId: actor.actor.userId, actorRole: actor.actor.role as any, action: "PLAN_CREATE", resourceId: String(data.id), resourceType: "DATING_AD", status: "SUCCESS" });
   return NextResponse.json({ plan: toPlan(data as unknown as PlanRow, undefined, null, profileId, new Date()) }, { status: 201, headers: noStore });
 }

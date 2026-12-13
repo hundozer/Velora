@@ -88,6 +88,7 @@ function mediaRoute({ grant, deliver }) {
     "@/lib/security/rateLimiter": { checkRateLimit: async () => ({ allowed: true }) },
     "@/lib/albums/access": { canViewLinkedMedia: async () => ({ linked: true, allowed: grantIsActive(grant()) }) },
     "@/lib/media/delivery": { deliverMedia: deliver },
+    "@/lib/notifications/adminAlert": { notifyAdmins: async () => true, readableCode: (c) => String(c) },
   });
 }
 

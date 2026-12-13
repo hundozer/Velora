@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { notifyAdmins } from "@/lib/notifications/adminAlert";
 import { resolveServerActor } from "@/lib/auth/serverActor";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/security/rateLimiter";
@@ -21,5 +22,6 @@ export async function POST(req: NextRequest) {
   const { data, error } = await supabase.from("copyright_notices").insert({ claimant_profile_id: actor.actor.profileId, claimant_name: claimantName, claimant_email: claimantEmail, content_type: contentType, content_id: contentId, complaint, good_faith_confirmed: true, accuracy_confirmed: true }).select("id,status,created_at").single();
   if (error || !data) return NextResponse.json({ error: "Copyright notice failed" }, { status: 502 });
   auditLogger.logEvent({ actorId: actor.actor.userId, actorRole: actor.actor.role as any, action: "COPYRIGHT_NOTICE_CREATE", resourceId: data.id, resourceType: "COPYRIGHT_NOTICE", status: "SUCCESS" });
+  await notifyAdmins({ kind: "COPYRIGHT", at: data.created_at, facts: [["Content", contentType], ["Content ID", contentId], ["Notice", data.id]] });
   return NextResponse.json({ notice: data }, { status: 201 });
 }

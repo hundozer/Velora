@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { notifyAdmins } from "@/lib/notifications/adminAlert";
 import { hasAdultAccess, isAdminActor, resolveServerActor } from "@/lib/auth/serverActor";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { appendDurableAudit } from "@/lib/auth/durableAudit";
@@ -91,6 +92,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (error) return NextResponse.json({ error: "Album update failed" }, { status: 502 }); if (!data) return NextResponse.json({ error: "Album not found" }, { status: 404 });
   const audited = await appendDurableAudit(db, { actorProfileId: auth.actor.profileId, actorUserId: auth.actor.userId, action: "ALBUM_UPDATE", resourceType: "ALBUM", resourceId: data.id, outcome: "SUCCESS", metadata: { visibility, adminSelfApproved: adminEligible } });
   if (!audited) return NextResponse.json({ error: "Album was updated but audit evidence failed", albumId: data.id }, { status: 502 });
+  if (data.moderation_status === "PENDING_REVIEW") await notifyAdmins({ kind: "ALBUM", memberId: auth.actor.profileId, throttleKey: data.id, facts: [["Album", data.title], ["Audience", String(visibility).replaceAll("_", " ").toLowerCase()]] });
   return NextResponse.json({ album: data });
 }
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { notifyAdmins } from "@/lib/notifications/adminAlert";
 import { isAdminActor, resolveServerActor } from "@/lib/auth/serverActor";
 import { hasSetupAccess } from "@/lib/auth/ageCheck.mjs";
 import { deleteStoredObject, getPresignedDownloadUrl, getStoredObject, inspectStoredObject, putStoredObject } from "@/lib/storage/r2";
@@ -58,6 +59,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
     const audited = await appendDurableAudit(supabase, { actorProfileId: actor.actor.profileId, actorUserId: actor.actor.userId, action: "MEDIA_UPLOAD_COMPLETED", resourceType: "MEDIA", resourceId: media.id, outcome: "SUCCESS", metadata: { mimeType: media.mime_type, byteSize: media.byte_size, adminSelfApproved: adminPhoto } });
     if (!audited) return NextResponse.json({ error: "Upload finalized but audit recording failed; contact support" }, { status: 503 });
+    // Tell the team something waits for approval (folded to one email per member per 15 minutes).
+    if (!adminPhoto && !["MESSAGE", "AGE_CHECK"].includes(media.category || "")) {
+      const video = media.mime_type.startsWith("video/");
+      await notifyAdmins({ kind: video ? "VIDEO" : "PHOTO", memberId: actor.actor.profileId, throttleKey: actor.actor.profileId, facts: [["Type", media.category === "STORY" ? "Story" : video ? "Video" : "Photo"]] });
+    }
     // Resized copies for fast photography. Best effort: on failure or timeout the original
     // is served as before and scripts/backfill-media-variants.mjs can retry.
     const variants = await processMediaVariants({

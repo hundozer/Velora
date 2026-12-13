@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { notifyAdmins } from "@/lib/notifications/adminAlert";
 import { resolveServerActor } from "@/lib/auth/serverActor";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/security/rateLimiter";
@@ -43,5 +44,6 @@ export async function POST(req: NextRequest) {
   if (!db) return NextResponse.json({ error: "Scene unavailable" }, { status: 503 });
   const { error } = await db.from("scene_events").insert({ ...validated.event, status: "PENDING_REVIEW", submitted_by: auth.actor.profileId });
   if (error) return NextResponse.json({ error: "Suggestion could not be saved" }, { status: 502 });
+  await notifyAdmins({ kind: "SCENE", memberId: auth.actor.profileId, facts: [["Listing", validated.event.title], ["Venue", validated.event.venue_name], ["Starts", new Date(validated.event.starts_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Prague" })]] });
   return NextResponse.json({ status: "PENDING_REVIEW" }, { status: 201 });
 }
