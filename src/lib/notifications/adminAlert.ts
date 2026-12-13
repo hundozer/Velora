@@ -66,6 +66,32 @@ const escape = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;"
 const clean = (value: string | null | undefined, max = 120) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const safePath = (path: string) => (/^\/admin(\/[\w\-/?=&.%]*)?$/.test(path) ? path : "/admin");
 
+/**
+ * The branded frame every admin email shares: logo, graphite card, serif headline with the Ember
+ * italic line, one Ember action. `body` is trusted table rows built by the caller (already escaped).
+ */
+export function adminEmailShell(input: { title: string; preheader: string; kicker: string; heading: string; turn: string; urgent?: boolean; body: string; cta: { label: string; href: string }; note: string; footer: string }) {
+  const kickerColour = input.urgent ? "#FFA79E" : "#A8D5EF";
+  const note = input.note.split("\n").map(escape).join("<br>");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${escape(input.title)}</title></head>
+<body style="margin:0;padding:0;background:#191C20;color:#F1E8DC;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escape(input.preheader)}</div>
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background:#191C20;border-collapse:collapse"><tr><td align="center" style="padding:38px 16px 48px">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="max-width:560px;border-collapse:collapse">
+<tr><td style="padding:0 0 32px"><a href="${BASE_URL}/admin" style="display:inline-block"><img src="${BASE_URL}/brand/intimo-logo-dark@3x.png" width="140" alt="Intimo" style="display:block;width:140px;max-width:100%;height:auto;border:0"></a></td></tr>
+<tr><td style="background:#252B31;border:1px solid ${input.urgent ? "#8A4A45" : "#46525E"};padding:40px 34px 34px">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+<tr><td style="font-size:11px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:${kickerColour};padding-bottom:22px">${escape(input.kicker)}</td></tr>
+<tr><td style="font-family:'Instrument Serif',Georgia,'Times New Roman',serif;font-weight:400;font-size:42px;line-height:1.08;letter-spacing:-1px;color:#F1E8DC;padding-bottom:26px">${escape(input.heading)}<br><span style="font-style:italic;color:#E0704F">${escape(input.turn)}</span></td></tr>
+${input.body}
+<tr><td style="padding-bottom:26px"><a href="${escape(input.cta.href)}" style="display:inline-block;border-radius:999px;background:#E0704F;color:#191C20;padding:15px 26px;font-size:14px;font-weight:600;text-decoration:none">${escape(input.cta.label)}</a></td></tr>
+<tr><td style="border-top:1px solid #46525E;padding-top:20px;font-size:12px;line-height:1.65;color:#A9A39E">${note}</td></tr>
+</table></td></tr>
+<tr><td style="padding:26px 3px 9px;font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-size:20px;color:#F1E8DC">Boundaries first. Then chemistry.</td></tr>
+<tr><td style="padding:0 3px;font-size:11px;line-height:1.6;color:#A9A39E">${escape(input.footer)}</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
 /** Pure renderer (no env, no network) so it can be previewed and tested. */
 export function renderAdminAlert(alert: AdminAlert & { waiting?: number | null }): { subject: string; html: string } {
   const copy = KINDS[alert.kind];
@@ -86,24 +112,9 @@ export function renderAdminAlert(alert: AdminAlert & { waiting?: number | null }
 <td style="border:1px solid #46525E;border-radius:999px;padding:7px 14px;font-size:12px;color:#CFC7BC"><span style="color:${kickerColour}">●</span>&nbsp; ${waiting} waiting in this queue</td>
 </tr></table></td></tr>` : "";
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${escape(subject)}</title></head>
-<body style="margin:0;padding:0;background:#191C20;color:#F1E8DC;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escape(`${copy.heading} ${copy.turn} ${copy.note}`)}</div>
-<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="background:#191C20;border-collapse:collapse"><tr><td align="center" style="padding:38px 16px 48px">
-<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="max-width:560px;border-collapse:collapse">
-<tr><td style="padding:0 0 32px"><a href="${BASE_URL}/admin" style="display:inline-block"><img src="${BASE_URL}/brand/intimo-logo-dark@3x.png" width="140" alt="Intimo" style="display:block;width:140px;max-width:100%;height:auto;border:0"></a></td></tr>
-<tr><td style="background:#252B31;border:1px solid ${urgent ? "#8A4A45" : "#46525E"};padding:40px 34px 34px">
-<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
-<tr><td style="font-size:11px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:${kickerColour};padding-bottom:22px">${escape(copy.kicker)}</td></tr>
-<tr><td style="font-family:'Instrument Serif',Georgia,'Times New Roman',serif;font-weight:400;font-size:42px;line-height:1.08;letter-spacing:-1px;color:#F1E8DC;padding-bottom:26px">${escape(copy.heading)}<br><span style="font-style:italic;color:#E0704F">${escape(copy.turn)}</span></td></tr>
-${waitingBlock}
-${factRows ? `<tr><td style="border-top:1px solid #46525E;padding:24px 0 28px"><table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">${factRows}</table></td></tr>` : ""}
-<tr><td style="padding-bottom:26px"><a href="${href}" style="display:inline-block;border-radius:999px;background:#E0704F;color:#191C20;padding:15px 26px;font-size:14px;font-weight:600;text-decoration:none">${escape(copy.cta)}</a></td></tr>
-<tr><td style="border-top:1px solid #46525E;padding-top:20px;font-size:12px;line-height:1.65;color:#A9A39E">${escape(copy.note)}<br>${escape(when)} · Prague time</td></tr>
-</table></td></tr>
-<tr><td style="padding:26px 3px 9px;font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-size:20px;color:#F1E8DC">Boundaries first. Then chemistry.</td></tr>
-<tr><td style="padding:0 3px;font-size:11px;line-height:1.6;color:#A9A39E">Intimo · Internal administrator notification · mute with ADMIN_ALERT_MUTE</td></tr>
-</table></td></tr></table></body></html>`;
+  const body = `${waitingBlock}
+${factRows ? `<tr><td style="border-top:1px solid #46525E;padding:24px 0 28px"><table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">${factRows}</table></td></tr>` : ""}`;
+  const html = adminEmailShell({ title: subject, preheader: `${copy.heading} ${copy.turn} ${copy.note}`, kicker: copy.kicker, heading: copy.heading, turn: copy.turn, urgent, body, cta: { label: copy.cta, href }, note: `${copy.note}\n${when} · Prague time`, footer: "Intimo · Internal administrator notification · mute with ADMIN_ALERT_MUTE" });
   return { subject, html };
 }
 

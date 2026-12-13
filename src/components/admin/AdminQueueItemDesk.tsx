@@ -3,6 +3,7 @@ import React from 'react';
 import Link from 'next/link';
 import { readable, consolePath } from '@/lib/admin/workspace.mjs';
 import { AdminMemberContext } from './AdminMemberContext';
+import { AdminSavedNotes, submitOnModEnter } from './AdminSavedNotes';
 import { buttonClass, type WorkspaceActor, type WorkItem } from './workspaceTypes';
 
 type Option = { value: string; label: string; needsReason?: boolean; confirm?: string; primary?: boolean };
@@ -50,7 +51,10 @@ export function AdminQueueItemDesk({ item, actor, onSaved }: { item: WorkItem; a
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState('');
   const [uncertain, setUncertain] = React.useState(false);
+  const primaryRef = React.useRef<HTMLButtonElement>(null);
   if (!spec) return null;
+  // The shortcut only runs decisions that are easy to undo; never one that emails someone or closes a legal request.
+  const shortcutAllowed = ['plan', 'scene'].includes(item.kind);
   const canDecide = actor.permissions.includes(spec.permission);
   const needsConfirm = spec.options.find(option => option.confirm);
   async function decide(option: Option) {
@@ -79,11 +83,12 @@ export function AdminQueueItemDesk({ item, actor, onSaved }: { item: WorkItem; a
     <aside aria-label="Review and decide" className="min-w-0 space-y-5 rounded-xl border border-velora-line bg-velora-surface p-5">
       <h2 className="text-lg font-bold">Review & decide</h2>
       {item.ownerId && <AdminMemberContext id={item.ownerId} actor={actor}/>}
-      {!canDecide ? <p className="rounded-lg border border-velora-warning/40 p-3 text-sm text-velora-warning">Your role cannot decide this record.</p> : <fieldset disabled={saving || uncertain} className="space-y-4">
-        <label className="block text-sm font-semibold">{spec.reasonLabel}<textarea rows={3} maxLength={3500} value={reason} onChange={event => setReason(event.target.value)} className="mt-2 w-full rounded-lg border border-velora-control bg-velora-sunken p-3 text-sm font-normal"/></label>
+      {!canDecide ? <p className="rounded-lg border border-velora-warning/40 p-3 text-sm text-velora-warning">Your role cannot decide this record.</p> : <fieldset disabled={saving || uncertain} className="min-w-0 space-y-4">
+        <label className="block text-sm font-semibold">{spec.reasonLabel}<textarea rows={3} maxLength={3500} value={reason} onChange={event => setReason(event.target.value)} onKeyDown={shortcutAllowed ? submitOnModEnter(() => primaryRef.current?.click()) : undefined} className="mt-2 w-full rounded-lg border border-velora-control bg-velora-sunken p-3 text-sm font-normal"/></label>
+        <AdminSavedNotes kind={item.kind} current={reason} onPick={setReason}/>
         {needsConfirm && <label className="block text-xs">To {needsConfirm.label.toLowerCase()}, type {needsConfirm.confirm}<input value={confirmation} onChange={event => setConfirmation(event.target.value)} autoComplete="off" className={`${buttonClass} mt-2 w-full`}/></label>}
         {error && <p role="alert" className="rounded-lg border border-velora-danger/40 p-3 text-sm text-velora-danger">{error}</p>}
-        <div className="flex flex-col gap-2">{spec.options.map(option => <button key={option.value} className={`${buttonClass} w-full ${option.primary ? 'border-velora-accent !bg-velora-accent font-bold text-velora-paper' : ''}`} onClick={() => decide(option)}>{option.label}</button>)}</div>
+        <div className="flex flex-col gap-2">{spec.options.map(option => <button key={option.value} ref={option.primary && shortcutAllowed ? primaryRef : undefined} className={`${buttonClass} w-full ${option.primary ? 'border-velora-accent !bg-velora-accent font-bold text-velora-paper' : ''}`} onClick={() => decide(option)}>{option.label}</button>)}</div>
         <p className="text-xs leading-5 text-velora-muted">{saving ? 'Saving decision…' : 'Decision and reviewer are recorded.'}</p>
       </fieldset>}
     </aside>

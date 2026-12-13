@@ -83,3 +83,52 @@ export function waiting(value, now = Date.now()) {
 }
 export function photoReady(photo) { return Boolean(photo && photo.upload_status === 'AVAILABLE' && photo.processing_status === 'READY' && photo.moderation_status !== 'REMOVED'); }
 export function albumReady(photos) { return photos.length > 0 && photos.every(photo => photoReady(photo) && photo.moderation_status === 'APPROVED'); }
+
+/** Ready-made review notes per kind. Admins can add their own in the browser (see AdminSavedNotes). */
+export const SAVED_NOTES = {
+  photo: ['Checked the photo: adults only, consensual, no third parties or identifying details.', 'Face or identifying details of someone else are visible; asked for a new version.', 'Photo quality too low to judge; asked the member to upload a clearer one.'],
+  album: ['Checked every photo: adults only, consensual, and the title and description fit the guidelines.', 'Album title or description needs changes before it can be published.'],
+  verification: ['Code matches exactly, everyone on the profile is clearly adult and matches the profile photos.', 'Code is missing, wrong or unreadable; asked for a new selfie.', 'Not everyone on the profile is in the selfie; asked for a new one.'],
+  report: ['Checked the reported content and the member history; no breach of the guidelines found.', 'Breach confirmed; action taken and the member was told why.'],
+  plan: ['Plan is clear, adults only and within the guidelines.', 'Plan asks for paid or commercial services, which the guidelines do not allow.'],
+  scene: ['Verified the organiser and link; the event fits the Scene.', 'Not a fit for the Scene: commercial or not about the community.'],
+  invitation: ['Reads as a genuine adult interested in the community.'],
+  privacy: ['Identity confirmed via the signed-in account.', 'Export generated and delivered to the member.', 'Erasure completed; evidence recorded in the privacy log.'],
+  copyright: ['Notice is complete; the content was removed and the uploader informed.', 'Notice is incomplete: missing proof of ownership. Asked the claimant for it.'],
+};
+
+/** Inbox keyboard shortcuts: key -> action. Ignored while typing in a field. */
+export const SHORTCUTS = [
+  { key: 'j', action: 'next', label: 'Next item' },
+  { key: 'k', action: 'previous', label: 'Previous item' },
+  { key: '/', action: 'search', label: 'Search this queue' },
+  { key: 'Escape', action: 'close', label: 'Close the item' },
+  { key: 'r', action: 'refresh', label: 'Refresh' },
+  { key: '1-6', action: 'tab', label: 'Switch tab' },
+  { key: '?', action: 'help', label: 'Show or hide shortcuts' },
+  { key: 'Ctrl/⌘ + Enter', action: 'decide', label: 'Main decision, from the note field' },
+  { key: '← →', action: 'gallery', label: 'Previous/next photo in a review' },
+];
+export function shortcutAction(event) {
+  if (event.metaKey || event.ctrlKey || event.altKey) return null;
+  if (event.key === 'j') return { action: 'next' };
+  if (event.key === 'k') return { action: 'previous' };
+  if (event.key === '/') return { action: 'search' };
+  if (event.key === 'Escape') return { action: 'close' };
+  if (event.key === 'r') return { action: 'refresh' };
+  if (event.key === '?') return { action: 'help' };
+  if (/^[1-6]$/.test(event.key)) return { action: 'tab', index: Number(event.key) - 1 };
+  return null;
+}
+/** Moves the selection one step through the visible list; from nothing, j opens the first item. */
+export function stepSelection(keys, selected, step) {
+  if (!keys.length) return null;
+  const at = keys.indexOf(selected);
+  if (at < 0) return step > 0 ? keys[0] : keys[keys.length - 1];
+  return keys[Math.min(keys.length - 1, Math.max(0, at + step))];
+}
+/** After a decision the item leaves the list: open whatever now sits where it was. */
+export function nextAfterDecision(keys, decidedIndex) {
+  if (!keys.length || decidedIndex === null || decidedIndex < 0) return null;
+  return keys[Math.min(decidedIndex, keys.length - 1)];
+}
