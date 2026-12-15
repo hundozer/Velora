@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase/server";
+import { dispatchAdminReviews } from "@/lib/notifications/adminReviewWorker";
 import { authorizedUnreadWorker, dispatchUnreadEmails } from "@/lib/notifications/unreadEmailWorker";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,8 @@ export async function POST(req: NextRequest) {
   const db = getServerSupabase();
   if (!db) return NextResponse.json({ error: "Email worker unavailable" }, { status: 503 });
   try {
-    return NextResponse.json(await dispatchUnreadEmails(db), { headers: { "Cache-Control": "no-store" } });
+    const unread = await dispatchUnreadEmails(db);
+    const adminReviews = process.env.INTIMO_ADMIN_REVIEW_EMAIL_ENABLED === "true" ? await dispatchAdminReviews(db) : null;
+    return NextResponse.json({ ...unread, adminReviews }, { headers: { "Cache-Control": "no-store" } });
   } catch { return NextResponse.json({ error: "Email queue unavailable" }, { status: 503 }); }
 }
