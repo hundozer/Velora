@@ -1,3 +1,4 @@
+import { notifyAdminReview } from "@/lib/notifications/adminReviewAlerts";
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminActor, resolveServerActor } from "@/lib/auth/serverActor";
 import { hasSetupAccess } from "@/lib/auth/ageCheck.mjs";
@@ -56,6 +57,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       const { error: processingError } = await supabase.from("media_objects").update({ processing_status: "READY", ...photoDecision }).eq("id", media.id).eq("owner_id", actor.actor.profileId);
       if (processingError) return NextResponse.json({ error: "Media processing state could not be initialized" }, { status: 502 });
     }
+    if (!adminPhoto && media.mime_type.startsWith("image/") && !["AGE_CHECK", "MESSAGE", "STORY"].includes(media.category || "")) await notifyAdminReview("photo");
     const audited = await appendDurableAudit(supabase, { actorProfileId: actor.actor.profileId, actorUserId: actor.actor.userId, action: "MEDIA_UPLOAD_COMPLETED", resourceType: "MEDIA", resourceId: media.id, outcome: "SUCCESS", metadata: { mimeType: media.mime_type, byteSize: media.byte_size, adminSelfApproved: adminPhoto } });
     if (!audited) return NextResponse.json({ error: "Upload finalized but audit recording failed; contact support" }, { status: 503 });
     // Resized copies for fast photography. Best effort: on failure or timeout the original
