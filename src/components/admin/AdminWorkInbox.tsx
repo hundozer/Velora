@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import Link from 'next/link';
-import { Inbox, Flag, Image, FileCheck2, Search, RefreshCw, ArrowLeft, AlertCircle, CalendarDays, MapPin, MailPlus, ShieldCheck, Copyright } from 'lucide-react';
+import { Inbox, Flag, Image, FileCheck2, Search, RefreshCw, ArrowLeft, AlertCircle, CalendarDays, MapPin, MailPlus, ShieldCheck, Copyright, MoreVertical } from 'lucide-react';
 import { sources, groups, inGroup, normalizeWork, sortWork, readable, waiting, photoReady, albumReady, SHORTCUTS, shortcutAction, stepSelection, nextAfterDecision } from '@/lib/admin/workspace.mjs';
 import { AdminSavedNotes, submitOnModEnter } from './AdminSavedNotes';
 import { AdminQueueItemDesk } from './AdminQueueItemDesk';
@@ -33,6 +33,26 @@ export function AdminWorkInbox({ actor, initialFilter = 'all' }: { actor: Worksp
   const [mine, setMine] = React.useState(false);
   const [selected, setSelected] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState('');
+  const storageKey = `intimo:admin-inbox-dismissals:v1:${actor.profileId}`;
+  const [dismissed, setDismissed] = React.useState<Record<string, number>>({});
+  const [showDismissed, setShowDismissed] = React.useState(false);
+  const [openMenu, setOpenMenu] = React.useState<string | null>(null);
+  const [dismissalReady, setDismissalReady] = React.useState(false);
+  React.useEffect(() => {
+    try { const saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); setDismissed(saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}); } catch { setDismissed({}); }
+    setDismissalReady(true);
+  }, [storageKey]);
+  const dismissible = (item: WorkItem) => ['photo', 'album'].includes(item.kind) && !item.urgent;
+  const dismissalKey = (item: WorkItem) => `${item.key}:${String(item.row.updated_at || item.createdAt)}`;
+  const isDismissed = (item: WorkItem) => dismissible(item) && (dismissed[dismissalKey(item)] || 0) > Date.now();
+  function changeDismissal(item: WorkItem, until: number) {
+    if (!dismissible(item) || !dismissalReady) return;
+    const next = { ...dismissed }; const key = dismissalKey(item);
+    if (until) next[key] = until; else delete next[key];
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { setNotice('Could not save your inbox preference on this device.'); return; }
+    setDismissed(next); setOpenMenu(null); setSelected(null);
+    setNotice(until ? 'Hidden from your personal inbox. The moderation request remains pending.' : 'Item restored to your inbox.');
+  }
   const [help, setHelp] = React.useState(false);
   const [advanceFrom, setAdvanceFrom] = React.useState<number | null>(null);
   const searchRef = React.useRef<HTMLInputElement>(null);
@@ -53,7 +73,7 @@ export function AdminWorkInbox({ actor, initialFilter = 'all' }: { actor: Worksp
     });
     return () => controller.abort();
   }, [permissions, revision]);
-  const visible = items.filter(item => inGroup(filter, item.kind) && (!mine || item.assignedTo === actor.profileId) && `${item.title} ${item.id} ${item.ownerId || ''} ${item.row.reason || ''}`.toLowerCase().includes(query.toLowerCase()));
+  const visible = items.filter(item => (showDismissed ? isDismissed(item) : !isDismissed(item)) && inGroup(filter, item.kind) && (!mine || item.assignedTo === actor.profileId) && `${item.title} ${item.id} ${item.ownerId || ''} ${item.row.reason || ''}`.toLowerCase().includes(query.toLowerCase()));
   const active = visible.find(item => item.key === selected);
   const urgent = items.filter(item => item.urgent).length;
   const tabs = groups;
@@ -94,6 +114,7 @@ export function AdminWorkInbox({ actor, initialFilter = 'all' }: { actor: Worksp
     {errors.length > 0 && <div role="alert" className="mb-4 rounded-lg border border-velora-warning/40 p-3 text-sm text-velora-warning"><strong>Some queues could not be loaded.</strong>{errors.map(error => <p key={error}>{error}</p>)}<p>Counts include successfully loaded records only.</p></div>}
     {limited.length > 0 && <p className="mb-3 text-xs text-velora-warning">Queue limits reached: {limited.join(', ')}. Counts describe this loaded window, not the entire backlog.</p>}
     <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Filter work inbox">{tabs.map(tab => <button key={tab.id} aria-pressed={filter === tab.id} className={`${buttonClass} ${filter === tab.id ? 'border-velora-accent !bg-velora-accent text-velora-paper' : ''}`} onClick={() => { setFilter(tab.id); setSelected(null); }}>{tab.label} <span className="ml-1 opacity-70">{items.filter(item => inGroup(tab.id, item.kind)).length}</span></button>)}<label className="ml-auto flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={mine} onChange={event => { setMine(event.target.checked); setSelected(null); }}/>Assigned to me</label></div>
+    <div className="mb-3 flex flex-wrap items-center gap-2 text-sm"><button className={buttonClass} aria-pressed={showDismissed} onClick={() => { setShowDismissed(value => !value); setSelected(null); setOpenMenu(null); }}>{showDismissed ? 'Back to active inbox' : `Hidden on this device (${items.filter(isDismissed).length})`}</button><span className="text-xs text-velora-muted">Hiding media does not resolve its review. Counts above include pending work.</span></div>
     {mine && <p className="mb-3 text-xs text-velora-muted">Assigned report, verification and privacy records only. Other queues do not currently have assignees.</p>}
     <div className="grid items-start gap-4 xl:grid-cols-[230px_minmax(0,1fr)] 2xl:grid-cols-[270px_minmax(0,1fr)]">
       <section aria-label="Waiting work" className={`${active ? 'hidden xl:block' : ''} min-w-0 rounded-xl border border-velora-line bg-velora-surface`}>
@@ -101,7 +122,7 @@ export function AdminWorkInbox({ actor, initialFilter = 'all' }: { actor: Worksp
         {urgent > 0 && <button className="mx-3 mb-3 flex w-[calc(100%-24px)] items-center gap-2 rounded-lg border border-velora-warning/40 bg-velora-warning/10 p-3 text-left text-xs font-semibold text-velora-warning" onClick={() => { setFilter('report'); setMine(false); setQuery(''); setSelected(null); }}><AlertCircle aria-hidden className="h-4 w-4 shrink-0"/>{urgent} urgent {urgent === 1 ? 'report needs' : 'reports need'} attention</button>}
         {loading ? <p role="status" className="p-5 text-sm">Loading work…</p> : visible.length ? <ol className="max-h-[65vh] overflow-y-auto xl:max-h-[calc(100vh-350px)]">{visible.map(item => {
           const Icon = ({ report: Flag, verification: FileCheck2, plan: CalendarDays, scene: MapPin, invitation: MailPlus, privacy: ShieldCheck, copyright: Copyright } as Record<string, typeof Image>)[item.kind] || Image;
-          return <li key={item.key}><button data-work-key={item.key} aria-pressed={selected === item.key} className={`flex w-full gap-3 border-t border-velora-line p-4 text-left hover:bg-velora-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-velora-accent ${selected === item.key ? 'bg-velora-accent/10' : ''}`} onClick={() => setSelected(item.key)}><span className="rounded-lg border border-velora-line p-2 text-velora-accent"><Icon aria-hidden className="h-5 w-5"/></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.title}</strong><span className="mt-1 block text-xs text-velora-ink2">{item.row.media_type === 'VIDEO' ? 'Video' : readable(item.kind)} · {waiting(item.createdAt)}</span>{item.urgent ? <span className="mt-1 block text-xs font-semibold text-velora-warning">Urgent</span> : item.overdue && <span className="mt-1 block text-xs font-semibold text-velora-warning">Overdue</span>}{item.assignedTo === actor.profileId && <span className="mt-1 block text-xs text-velora-accent">Assigned to you</span>}</span></button></li>;
+          return <li key={item.key} className="relative"><button data-work-key={item.key} aria-pressed={selected === item.key} className={`flex w-full gap-3 border-t border-velora-line p-4 ${dismissible(item) ? 'pr-14' : ''} text-left hover:bg-velora-accent/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-velora-accent ${selected === item.key ? 'bg-velora-accent/10' : ''}`} onClick={() => setSelected(item.key)}><span className="rounded-lg border border-velora-line p-2 text-velora-accent"><Icon aria-hidden className="h-5 w-5"/></span><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{item.title}</strong><span className="mt-1 block text-xs text-velora-ink2">{item.row.media_type === 'VIDEO' ? 'Video' : readable(item.kind)} · {waiting(item.createdAt)}</span>{item.urgent ? <span className="mt-1 block text-xs font-semibold text-velora-warning">Urgent</span> : item.overdue && <span className="mt-1 block text-xs font-semibold text-velora-warning">Overdue</span>}{item.assignedTo === actor.profileId && <span className="mt-1 block text-xs text-velora-accent">Assigned to you</span>}</span></button>{dismissible(item) && dismissalReady && <><button type="button" aria-label="Inbox options" aria-expanded={openMenu === item.key} className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-lg text-velora-ink2 hover:bg-velora-accent/10" onClick={() => setOpenMenu(current => current === item.key ? null : item.key)}><MoreVertical aria-hidden className="h-5 w-5"/></button>{openMenu === item.key && <div className="relative z-10 mx-2 mb-2 space-y-1 rounded-lg border border-velora-line bg-velora-surface p-2 text-sm">{isDismissed(item) ? <button className={buttonClass + ' w-full'} onClick={() => changeDismissal(item, 0)}>Restore to inbox</button> : <>{[1,24,168].map(hours => <button key={hours} className={buttonClass + ' w-full'} onClick={() => changeDismissal(item, Date.now() + hours * 3600000)}>Snooze {hours === 168 ? '7 days' : hours + ' h'}</button>)}<button className={buttonClass + ' w-full'} onClick={() => changeDismissal(item, Number.MAX_SAFE_INTEGER)}>Dismiss from inbox</button></>}<p className="px-2 py-1 text-xs text-velora-muted">Personal view only; the review stays pending.</p></div>}</>}</li>;
         })}</ol> : <p className="p-5 text-sm text-velora-ink2">{errors.length ? 'No matching work in the queues that loaded.' : 'No work matches these filters.'}</p>}
         <p className="border-t border-velora-line p-3 text-xs text-velora-muted">{visible.length} loaded items{overdue ? ` · ${overdue} overdue` : ''} · urgent, then overdue, then oldest first · <button className="underline underline-offset-2" onClick={() => setHelp(value => !value)}>shortcuts (?)</button></p>
       </section>
