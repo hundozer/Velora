@@ -2,21 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-test("both selfie workflows notify after review persistence", () => {
-  for (const [path, kind] of [["age-check", "age"], ["verification", "identity"]]) {
-    const source = read("src/app/api/" + path + "/route.ts");
-    assert.ok(source.indexOf('notifyAdminReview("' + kind + '")') > source.indexOf('from("verification_reviews").insert'));
-  }
+const sql = read("supabase/migrations/20261215100000_admin_review_outbox.sql");
+test("review events are queued by database triggers and protected from clients", () => {
+  for (const table of ["verification_reviews","media_objects","media_albums"]) assert.match(sql,new RegExp("after insert or update on public\\."+table));
+  assert.match(sql,/enable row level security/);
+  assert.match(sql,/revoke all on public.admin_review_outbox from public,anon,authenticated/);
+  assert.match(sql,/for update skip locked/);
+  assert.match(sql,/23 hours/);
 });
-test("photo and album alerts exclude self-approved or specialized content", () => {
-  assert.match(read("src/app/api/media/[id]/complete/route.ts"), /if \(!adminPhoto .*"AGE_CHECK", "MESSAGE", "STORY".*notifyAdminReview\("photo"\)/);
-  assert.match(read("src/app/api/albums/[id]/media/route.ts"), /if \(!adminSelfApproved && uniqueIds.length > 0\) await notifyAdminReview\("album"\)/);
+test("worker rechecks pending state and persists stable payload before sending", () => {
+  const worker=read("src/lib/notifications/adminReviewWorker.ts");
+  assert.ok(worker.indexOf('rpc("intimo_admin_review_pending"') < worker.indexOf("await sendQueuedEmail"));
+  assert.ok(worker.indexOf("await update({ payload })") < worker.indexOf("await sendQueuedEmail"));
+  assert.match(worker,/registration@intimo\.live/);
+  assert.match(worker,/status: "ACCEPTED"/);
 });
-test("alerts use server mailer and fixed authenticated queue links", () => {
-  const source = read("src/lib/notifications/adminReviewAlerts.ts");
-  assert.match(source, /ResendClient\.sendEmail/);
-  assert.match(source, /registration@intimo\.live/);
-  assert.match(source, /\/admin\/verification/);
-  assert.match(source, /\/admin\/content/);
-  assert.match(source, /catch \{/);
+test("email links point only to secure review queues", () => {
+  const template=read("src/lib/notifications/adminReviewAlerts.ts");
+  assert.match(template,/\/admin\/verification/);
+  assert.match(template,/\/admin\/content/);
+  assert.match(template,/lang="en"/);
 });
