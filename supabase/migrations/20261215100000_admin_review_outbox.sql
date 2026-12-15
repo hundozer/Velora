@@ -76,3 +76,24 @@ begin
 end $$;
 revoke all on function public.intimo_claim_admin_reviews() from public,anon,authenticated;
 grant execute on function public.intimo_claim_admin_reviews() to service_role;
+
+-- Idempotent initial reconciliation; no automatic replay of accepted or failed jobs.
+create function public.intimo_reconcile_admin_reviews() returns integer
+language plpgsql security invoker set search_path='' as $$
+declare n integer;
+begin
+ with candidates as (
+  select case verification_type when 'AGE' then 'age' else 'identity' end as kind,id from public.verification_reviews where status in ('PENDING','REVIEW_REQUIRED') and verification_type in ('AGE','IDENTITY')
+  union all
+  select 'photo',id from public.media_objects where moderation_status='PENDING_REVIEW' and upload_status='AVAILABLE' and processing_status='READY' and media_type='IMAGE' and coalesce(category::text,'') not in ('AGE_CHECK','MESSAGE','STORY')
+  union all
+  select 'album',a.id from public.media_albums a where a.moderation_status='PENDING_REVIEW' and exists(select 1 from public.media_album_items i where i.album_id=a.id)
+ )
+ insert into public.admin_review_outbox(kind,resource_id)
+ select c.kind,c.id from candidates c where not exists(select 1 from public.admin_review_outbox q where q.kind=c.kind and q.resource_id=c.id)
+ on conflict(kind,resource_id) where status in ('PENDING','PROCESSING') do nothing;
+ get diagnostics n = row_count;
+ return n;
+end $$;
+revoke all on function public.intimo_reconcile_admin_reviews() from public,anon,authenticated;
+grant execute on function public.intimo_reconcile_admin_reviews() to service_role;
