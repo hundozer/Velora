@@ -1,4 +1,3 @@
-import { notifyAdminReview } from "@/lib/notifications/adminReviewAlerts";
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveServerActor } from "@/lib/auth/serverActor";
@@ -102,6 +101,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Age check could not be submitted. Try again." }, { status: 502 });
   }
   await appendDurableAudit(db, { actorProfileId: profileId, actorUserId: auth.actor.userId, action: "AGE_CHECK_SUBMIT", resourceType: "VERIFICATION_REVIEW", resourceId: review.id, outcome: "SUCCESS", metadata: { method: "MANUAL_SELFIE_CODE", couple: row.is_couple_profile === true } });
-  await notifyAdminReview("age");
   return NextResponse.json({ state: "PENDING", review }, { status: 201, headers: noStore });
 }
