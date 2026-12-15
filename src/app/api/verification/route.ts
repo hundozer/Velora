@@ -1,3 +1,4 @@
+import { notifyAdminReview } from "@/lib/notifications/adminReviewAlerts";
 import { NextRequest, NextResponse } from "next/server";
 import { hasAdultAccess, resolveServerActor } from "@/lib/auth/serverActor";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest) {
   await db.from("profiles").update({ verification_status: "PENDING_REVIEW" }).eq("id", actor.actor.profileId);
   auditLogger.logEvent({ actorId: actor.actor.userId, actorRole: actor.actor.role as any, action: "IDENTITY_VERIFICATION_SUBMIT", resourceId: review.id, resourceType: "VERIFICATION_REVIEW", status: "SUCCESS" });
   const audited = await appendDurableAudit(db, { actorProfileId: actor.actor.profileId, actorUserId: actor.actor.userId, action: "IDENTITY_VERIFICATION_SUBMIT", resourceType: "VERIFICATION_REVIEW", resourceId: review.id, outcome: "SUCCESS", metadata: { method: "MANUAL_SELFIE_R2" } });
+  await notifyAdminReview("identity");
   if (!audited) return NextResponse.json({ error: "Verification was submitted but its audit evidence could not be recorded", reviewId: review.id }, { status: 502 });
   return NextResponse.json({ review }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 }
