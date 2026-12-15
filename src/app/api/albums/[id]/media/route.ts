@@ -1,4 +1,3 @@
-import { notifyAdminReview } from "@/lib/notifications/adminReviewAlerts";
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminActor, resolveServerActor } from "@/lib/auth/serverActor";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -62,7 +61,6 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       adminSelfApproved = true;
     }
   }
-  if (!adminSelfApproved && uniqueIds.length > 0) await notifyAdminReview("album");
   const audited = await appendDurableAudit(db, { actorProfileId: auth.actor.profileId, actorUserId: auth.actor.userId, action: "ALBUM_MEDIA_SET", resourceType: "ALBUM", resourceId: params.id, outcome: "SUCCESS", metadata: { mediaCount: uniqueIds.length, coverMediaId, adminSelfApproved } });
   if (!audited) return NextResponse.json({ error: "Album media changed but audit evidence failed", albumId: params.id }, { status: 502 });
   return NextResponse.json({ success: true, moderationStatus: adminSelfApproved ? "APPROVED" : "PENDING_REVIEW" });
