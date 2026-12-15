@@ -1,5 +1,3 @@
-import { ResendClient } from "./resendClient";
-
 const actions = {
   age: { title: "Age verification", path: "/admin/verification" },
   identity: { title: "Identity verification", path: "/admin/verification" },
@@ -28,15 +26,3 @@ export function adminReviewEmail(kind: AdminReviewKind) {
   return { subject, html };
 }
 
-/** Best-effort dispatch after persistence; a mail failure must not invalidate a review. */
-export async function notifyAdminReview(kind: AdminReviewKind): Promise<boolean> {
-  const to = process.env.ADMIN_REVIEW_ALERT_EMAIL || process.env.INVITATION_REQUEST_ALERT_EMAIL || "registration@intimo.live";
-  if (to === "off") return false;
-  try {
-    const sent = await ResendClient.sendEmail({ to, ...adminReviewEmail(kind) });
-    return sent.delivered && sent.provider === "RESEND_API";
-  } catch {
-    console.warn("[ADMIN REVIEW ALERT FAILED]", kind);
-    return false;
-  }
-}
