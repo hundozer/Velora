@@ -39,6 +39,7 @@ function route({ ownerStatus = "ACTIVE", blockError = null, category = null, del
     "@/lib/security/rateLimiter": { checkRateLimit: async () => ({ allowed: true }) },
     "@/lib/auth/durableAudit": {}, "@/lib/albums/access": { canViewLinkedMedia: async () => ({ linked: false, allowed: false }) },
     "@/lib/media/delivery": { deliverMedia: deliver },
+    "@/lib/notifications/adminAlert": { notifyAdmins: async () => true, readableCode: (c) => String(c) },
     "@/lib/auth/ageCheck.mjs": ageCheck,
   });
 }

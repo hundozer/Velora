@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { notifyAdmins, readableCode } from "@/lib/notifications/adminAlert";
 import { hasAdultAccess, resolveServerActor } from "@/lib/auth/serverActor";
 import { getServerSupabase } from "@/lib/supabase/server";
 import { checkRateLimit } from "@/lib/security/rateLimiter";
@@ -76,5 +77,6 @@ export async function POST(req: NextRequest) {
   auditLogger.logEvent({ actorId: actor.actor.userId, actorRole: actor.actor.role as any, action: "REPORT_CREATE", resourceId: data.id, resourceType: "MODERATION_CASE", status: "SUCCESS", details: { contentType, reason, priority } });
   // FM-07: a 1-hour target needs someone to know at once. The alert carries no report details.
   if (priority === "CRITICAL") await notifySafetyTeam({ caseId: data.id, reason, createdAt: data.created_at || new Date().toISOString() });
+  else await notifyAdmins({ kind: "REPORT", subjectDetail: readableCode(reason), facts: [["Reason", readableCode(reason)], ["About", readableCode(contentType)], ["Priority", priority === "HIGH" ? "High" : "Standard"]] });
   return NextResponse.json({ report: data }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
 }

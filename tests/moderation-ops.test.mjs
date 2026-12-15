@@ -11,7 +11,7 @@ test("plan review requires moderator permission, a reason to remove, and is audi
   const route = await read("src/app/api/admin/plans/route.ts");
   assert.equal((route.match(/requireAdminPermission\(req, "content:moderate"\)/g) || []).length, 2);
   assert.match(route, /if \(reason\.length < 10\)/);
-  assert.match(route, /body\.decision === "REJECTED" \? "REJECTED" : null/);
+  assert.match(route, /body\.decision === "REJECTED" \? "REJECTED" : body\.decision === "APPROVED" \? "APPROVED" : null/, "approve clears review; anything else is refused");
   assert.match(route, /appendDurableAudit/);
   assert.match(route, /type: "PLAN_REMOVED"/);
 });

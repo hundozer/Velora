@@ -173,6 +173,7 @@ test("members see their reports' outcome and decisions about them, never open re
       "@/lib/security/rateLimiter": { checkRateLimit: async () => ({ allowed: true }) },
       "@/lib/auth/auditLogger": { auditLogger: { logEvent() {} } },
       "@/lib/notifications/safetyAlert": { notifySafetyTeam: async () => true },
+      "@/lib/notifications/adminAlert": { notifyAdmins: async () => true, readableCode: (c) => String(c) },
       "@/lib/identity.mjs": identity, "@/lib/moderation/outcomes.mjs": outcomes,
     });
     return (await route.GET({ nextUrl: new URL("https://example.test/api/reports"), headers: new Headers() })).json();

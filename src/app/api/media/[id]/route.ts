@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { notifyAdmins } from "@/lib/notifications/adminAlert";
 import { hasAdultAccess, resolveServerActor } from "@/lib/auth/serverActor";
 import { hasSetupAccess, isVisibleMember } from "@/lib/auth/ageCheck.mjs";
 import { getServerSupabase } from "@/lib/supabase/server";
@@ -139,6 +140,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   if (error) return NextResponse.json({ error: "Media update failed" }, { status: 502 }); if (!data) return NextResponse.json({ error: "Media not found" }, { status: 404 });
   const audited = await appendDurableAudit(db, { actorProfileId: actor.actor.profileId, actorUserId: actor.actor.userId, action: "MEDIA_UPDATE", resourceType: "MEDIA", resourceId: data.id, outcome: "SUCCESS", metadata: { visibility } });
   if (!audited) return NextResponse.json({ error: "Media was updated but audit evidence failed", mediaId: data.id }, { status: 502 });
+  await notifyAdmins({ kind: "PHOTO", memberId: actor.actor.profileId, throttleKey: actor.actor.profileId, facts: [["Change", "Edited details, needs another look"], ["Visibility", visibility.replaceAll("_", " ").toLowerCase()]] });
   return NextResponse.json({ media: data });
 }
 

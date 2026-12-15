@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
+import { notifyAdmins } from "@/lib/notifications/adminAlert";
 import {resolveServerActor,hasAdultAccess} from "@/lib/auth/serverActor";
 import {getServerSupabase} from "@/lib/supabase/server";
 import {checkRateLimit} from "@/lib/security/rateLimiter";
@@ -30,5 +31,7 @@ export async function POST(req:NextRequest){
  // Do not record actor ID, email, IP, user agent or session with answers.
  const {error}=await db.from("beta_feedback_responses").insert({language:input.language,answers});
  if(error)return NextResponse.json({error:"Could not save feedback"},{status:503,headers});
+ // Anonymous: no actor in the alert either. At most one email an hour.
+ await notifyAdmins({kind:"BETA_FEEDBACK",throttleKey:"all",facts:[["Language",input.language==="cs"?"Czech":"English"]]});
  return NextResponse.json({saved:true},{headers});
 }

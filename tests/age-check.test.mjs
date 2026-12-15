@@ -80,6 +80,7 @@ test("admin decisions map to the member's state; pages other than setup show the
 function api({ row, reloadRow, media = { id: MEDIA, owner_id: PROFILE, media_type: "IMAGE", upload_status: "AVAILABLE", visibility: "PRIVATE" }, actor = {}, claim = true, reviewError = null, selectError = null } = {}) {
   const calls = [];
   const audits = [];
+  const alerts = [];
   let profileReads = 0;
   const db = { from(table) {
     const call = { table, op: "select", values: null, filters: [] }; calls.push(call);
@@ -107,8 +108,9 @@ function api({ row, reloadRow, media = { id: MEDIA, owner_id: PROFILE, media_typ
     "@/lib/auth/durableAudit": { appendDurableAudit: async (_db, entry) => { audits.push(entry); return true; } },
     "@/lib/identity.mjs": identity,
     "@/lib/auth/ageCheck.mjs": ageCheck,
+    "@/lib/notifications/adminAlert": { notifyAdmins: async (alert) => { alerts.push(alert); return true; } },
   });
-  return { route, calls, audits };
+  return { route, calls, audits, alerts };
 }
 const get = () => ({ nextUrl: new URL("https://example.test/api/age-check"), headers: new Headers() });
 const post = (body) => ({ ...get(), json: async () => body });
@@ -152,6 +154,9 @@ test("submitting spends the code, queues one AGE review with the code, and audit
   const review = fake.calls.find((call) => call.table === "verification_reviews");
   assert.deepEqual(review.values, { profile_id: PROFILE, verification_type: "AGE", status: "PENDING", provider_method: "MANUAL_SELFIE_CODE", provider_reference: MEDIA, challenge_code: "QWE234" });
   assert.deepEqual(fake.audits[0].metadata, { method: "MANUAL_SELFIE_CODE", couple: true });
+  assert.equal(fake.alerts.length, 1, "the team hears about the age check once");
+  assert.equal(fake.alerts[0].kind, "AGE_CHECK");
+  assert.doesNotMatch(JSON.stringify(fake.alerts[0]), new RegExp(`QWE234|${MEDIA}`), "no code or selfie in the email");
 });
 
 test("submissions with an expired code, someone else's photo or a public photo are refused", async () => {
